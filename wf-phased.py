@@ -8,7 +8,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from pyuvdata import UVData
 
-def streak_model(uvd, track, k, W=0.001, band=(167e6, 185e6)):
+def streak_model(uvd, track, k, W=0.001, band=(167e6, 185e6), cutoff=np.sinc(1/3)):
     c = 299792458.0
 
     ra, dec = track.RA_deg.to_numpy(), track.Dec_deg.to_numpy()
@@ -39,12 +39,13 @@ def streak_model(uvd, track, k, W=0.001, band=(167e6, 185e6)):
     u_par  =  u * np.cos(theta) + v * np.sin(theta)
     u_perp = -u * np.sin(theta) + v * np.cos(theta)
     F = L * W * np.sinc(L * u_par) * np.sinc(W * u_perp) * np.exp(-2j * np.pi * (u * l0 + v * m0))
-    
-    on = np.abs(u_par) <= 1 / (3 * L)
+
+    g = np.sinc(L * u_par)
+    on = g >= cutoff
     
     return u, v, F, sel, on, l0, m0
 
-def run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir):
+def run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir, cutoff):
     track = df.loc[df.NORAD == norad_id, ['step', 'RA_deg', 'Dec_deg']].sort_values('step')
     steps = track.step.to_numpy()
  
@@ -62,7 +63,7 @@ def run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir):
         if step+1 not in steps:
             continue
  
-        _, _, _, sel, on, _, _ = streak_model(uvd, track, step)
+        _, _, _, sel, on, _, _ = streak_model(uvd, track, step, cutoff=cutoff)
         bl = np.unique(uvd.baseline_array[sel][on])
         rows = np.flatnonzero((uvd_n.time_array == times[step]) & np.isin(uvd_n.baseline_array, bl))
         d = uvd_n.data_array[rows]
@@ -71,7 +72,7 @@ def run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir):
         wf['XX'][step]    = np.abs(np.nanmean(d[..., 0], axis=0))
         wf['YY'][step]    = np.abs(np.nanmean(d[..., 1], axis=0))
  
-    for name, w in wf.items():
+    for name, w in wf.items():        
         plt.imshow(w, aspect='auto', origin='lower', interpolation='none',
                    extent=[freqs[0]/1e6, freqs[-1]/1e6, 0, len(times)])
         plt.colorbar()
@@ -89,6 +90,7 @@ def main():
     p.add_argument('ms_path', help='full path to the .ms')
     p.add_argument('--outdir', default=None, help='output directory (default: plots/<obsid>)')
     p.add_argument('--d', type = int, default = 4, help='differencing offset')
+    p.add_argument('--cutoff', type = float, default = np.sinc(1/3), help='keep baselines with predicted signal >= cutoff')
     p.add_argument('--cat', nargs='+', type=str.upper, choices=['V2M', 'V2MO'], default=['V2M', 'V2MO'],
                    help='catalog(s) to run: V2M, V2MO, or both (default: both)')
     args = p.parse_args()
@@ -129,7 +131,7 @@ def main():
     for cat, df in dfs.items():
         for norad_id in df.NORAD.unique():
             try:
-                run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir)
+                run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir, args.cutoff)
             except Exception as e:
                 print(f'{cat} NORAD {norad_id}: FAILED ({type(e).__name__}: {e})')
                 plt.close('all')
