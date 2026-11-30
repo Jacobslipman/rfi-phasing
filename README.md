@@ -1,4 +1,4 @@
-# Rfi-phasing
+# rfi-phasing
 Recovering faint Starlink Radio Frequency Interference (RFI) in Murchison Widefield Array (MWA) data using satellite-phased visibilities.
 
 RFI signatures from Starlink generation 2 satellites are often too faint to be visible in standard waterfalls, even after averaging and sky-subtraction (SSINS), though they may still appear in image space. Such emissions can escape waterfall-based flagging.
