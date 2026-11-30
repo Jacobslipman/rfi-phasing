@@ -137,7 +137,7 @@ def main():
                     run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir, args.cutoff)
                 except Exception as e:
                     print(f'{cat} NORAD {norad_id}: FAILED ({type(e).__name__}: {e})')
-                    plt.close('all'
+                    plt.close('all')
 
 if __name__ == '__main__':
     main()
