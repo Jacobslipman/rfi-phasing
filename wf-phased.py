@@ -93,6 +93,7 @@ def main():
     p.add_argument('--cutoff', type = float, default = np.sinc(1/3), help='keep baselines with predicted signal >= cutoff')
     p.add_argument('--cat', nargs='+', type=str.upper, choices=['V2M', 'V2MO'], default=['V2M', 'V2MO'],
                    help='catalog(s) to run: V2M, V2MO, or both (default: both)')
+    p.add_argument('--norad', type=str, nargs='+', default=None, help='only run these NORAD ID(s) (default: all)')
     args = p.parse_args()
  
     ms_path = args.ms_path
@@ -131,11 +132,12 @@ def main():
     
     for cat, df in dfs.items():
         for norad_id in df.NORAD.unique():
-            try:
-                run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir, args.cutoff)
-            except Exception as e:
-                print(f'{cat} NORAD {norad_id}: FAILED ({type(e).__name__}: {e})')
-                plt.close('all')
+            if args.norad is None or norad_id in args.norad:
+                try:
+                    run_norad(uvd, df, obsid, cat, norad_id, times, freqs, outdir, args.cutoff)
+                except Exception as e:
+                    print(f'{cat} NORAD {norad_id}: FAILED ({type(e).__name__}: {e})')
+                    plt.close('all'
 
 if __name__ == '__main__':
     main()
