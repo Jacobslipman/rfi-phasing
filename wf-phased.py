@@ -104,8 +104,8 @@ def main():
     uvd = UVData()
     uvd.read(ms_path, polarizations=['xx', 'yy'])
 
-    if not 1 <= offset < uvd.Ntimes:
-        raise SystemExit(f'--d must be between 1 and {uvd.Ntimes - 1}')
+    if not 0 <= offset < uvd.Ntimes:
+        raise SystemExit(f'--d must be between 0 and {uvd.Ntimes - 1}')
  
     dfs = {}
     for cat in args.cat:
@@ -117,16 +117,17 @@ def main():
     times = np.unique(uvd.time_array)
     freqs = uvd.freq_array
  
-    uvd.reorder_blts(order='time', minor_order='baseline')
-    vis = uvd.data_array.reshape(uvd.Ntimes, uvd.Nbls, uvd.Nfreqs, uvd.Npols)
- 
-    vis_sub = np.empty_like(vis)
-    for t in range(uvd.Ntimes):
-        refs = [vis[s] for s in (t - offset, t + offset) if 0 <= s < uvd.Ntimes]
-        vis_sub[t] = vis[t] - np.mean(refs, axis=0)
- 
-    uvd.data_array = vis_sub.reshape(uvd.data_array.shape)
-    del vis, refs
+    if(offset!=0):
+        uvd.reorder_blts(order='time', minor_order='baseline')
+        vis = uvd.data_array.reshape(uvd.Ntimes, uvd.Nbls, uvd.Nfreqs, uvd.Npols)
+     
+        vis_sub = np.empty_like(vis)
+        for t in range(uvd.Ntimes):
+            refs = [vis[s] for s in (t - offset, t + offset) if 0 <= s < uvd.Ntimes]
+            vis_sub[t] = vis[t] - np.mean(refs, axis=0)
+     
+        uvd.data_array = vis_sub.reshape(uvd.data_array.shape)
+        del vis, refs
     
     for cat, df in dfs.items():
         for norad_id in df.NORAD.unique():
